@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug harness (native macOS)",
+      "type": "codelldb",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/debug/harness",
+      "cwd": "${workspaceFolder}",
+      "stopOnEntry": true
+    }
+  ]
+}
