@@ -1,0 +1,17 @@
+#ifndef HARNESS_AGENT_STATES_H
+#define HARNESS_AGENT_STATES_H
+
+typedef enum {
+  SEND_REQUEST,
+  CHECK_REPLY,
+  RUN_TOOL,
+  FINISHED,
+  FAILED
+} AgentState;
+
+/* Trace for one tool call
+   SEND_REQUEST -> CHECK_REPLY -> RUN_TOOL
+   SEND_REQUEST -> CHECK_REPLY -> FINISHED
+   */
+
+#endif /* HARNESS_AGENT_STATES_H */
