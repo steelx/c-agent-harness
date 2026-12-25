@@ -2,6 +2,13 @@ name: Cross-Platform Build Matrix
 
 on:
   workflow_call:
+    inputs:
+      lab:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
 
 jobs:
   matrix-build:
@@ -10,65 +17,67 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - os: ubuntu-latest
+            shell: bash
           - os: macos-latest
-            platform: macos
+            shell: bash
           - os: windows-latest
-            platform: windows
+            shell: msys2 {0}
 
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
     env:
-      BUILD_TYPE: Release
+      CC: clang
 
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-    # -----------------------------------------------------------
-    # MACOS DEPENDENCIES (Homebrew)
-    # -----------------------------------------------------------
-    - name: macOS - Install Dependencies
-      if: matrix.platform == 'macos'
-      run: |
-        brew install ninja sdl3 sdl3_image sdl3_ttf
+      - uses: actions/setup-python@v7
+        if: runner.os != 'Windows'
+        with:
+          python-version: '3.12'
 
-    # -----------------------------------------------------------
-    # WINDOWS DEPENDENCIES (vcpkg with actions cache)
-    # -----------------------------------------------------------
-    - name: Windows - Setup vcpkg Cache
-      if: matrix.platform == 'windows'
-      uses: actions/cache@v4
-      with:
-        path: |
-          C:/vcpkg/installed
-          C:/Users/runneradmin/AppData/Local/vcpkg/archives
-        key: ${{ runner.os }}-vcpkg-sdl3-v1
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang ninja-build libcurl4-openssl-dev
 
-    - name: Windows - Install SDL3 Ports
-      if: matrix.platform == 'windows'
-      run: |
-        vcpkg install sdl3:x64-windows sdl3-image:x64-windows sdl3-ttf:x64-windows
+      - name: Install Ninja on macOS
+        if: runner.os == 'macOS'
+        run: command -v ninja || brew install ninja
 
-    # -----------------------------------------------------------
-    # CONFIGURE CMAKE
-    # -----------------------------------------------------------
-    - name: macOS - Configure CMake
-      if: matrix.platform == 'macos'
-      run: >
-        cmake -B build
-        -G Ninja
-        -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
-        -DCMAKE_PREFIX_PATH="$(brew --prefix)"
-        -DBUILD_TESTING=ON
+      - name: Install Windows dependencies
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          update: true
+          pacboy: toolchain:p cmake:p ninja:p curl:p python:p
 
-    - name: Windows - Configure CMake
-      if: matrix.platform == 'windows'
-      run: >
-        cmake -B build
-        -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
-        -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
-        -DVCPKG_TARGET_TRIPLET=x64-windows
-        -DBUILD_TESTING=ON
+      - name: Configure
+        run: cmake --preset release
 
-    # -----------------------------------------------------------
-    # BUILD & TEST
-    # -----------------------------------------------------------
-    - name: Build Project
-      run: cmake --build build --config ${{ env.BUILD_TYPE }} --parallel
+      - name: Build
+        run: cmake --build --preset release --parallel
+
+      - name: Check that the harness rejects an empty prompt
+        run: |
+          status=0
+          ./build/release/harness "" || status=$?
+          test "$status" -eq 1
+
+      # Each lab requires a separate chapter of the harness to be complete.
+      - name: Run lab tests
+        if: inputs.lab != ''
+        env:
+          LAB: ${{ inputs.lab }}
+        run: |
+          if [[ "$LAB" == all ]]; then
+            ctest --preset release --no-tests=error
+          else
+            ctest --preset release --no-tests=error -R "^${LAB}$"
+          fi
