@@ -19,8 +19,6 @@ jobs:
         include:
           - os: ubuntu-latest
             shell: bash
-          - os: macos-latest
-            shell: bash
           - os: windows-latest
             shell: msys2 {0}
 
@@ -36,7 +34,7 @@ jobs:
           persist-credentials: false
 
       - uses: actions/setup-python@v7
-        if: runner.os != 'Windows'
+        if: runner.os == 'Linux'
         with:
           python-version: '3.12'
 
@@ -46,16 +44,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang ninja-build libcurl4-openssl-dev
 
-      - name: Install Ninja on macOS
-        if: runner.os == 'macOS'
-        run: command -v ninja || brew install ninja
-
       - name: Install Windows dependencies
         if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
         with:
           msystem: CLANG64
           update: true
+          install: zip
           pacboy: toolchain:p cmake:p ninja:p curl:p python:p
 
       - name: Configure
@@ -81,3 +76,31 @@ jobs:
           else
             ctest --preset release --no-tests=error -R "^${LAB}$"
           fi
+
+      - name: Package release
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        run: |
+          set -euo pipefail
+          mkdir package dist
+          cp third_party/cjson/LICENSE package/cJSON-LICENSE
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            cp build/release/harness package/
+            tar -czf dist/harness-linux-x64.tar.gz -C package .
+          else
+            cp build/release/harness.exe package/
+            # Include the CLANG64 runtime and libcurl dependencies, excluding Windows DLLs.
+            ldd package/harness.exe | awk '$3 ~ /^\/clang64\/bin\// { print $3 }' > dlls.txt
+            while read -r dll; do
+              cp "$dll" package/
+            done < dlls.txt
+            (cd package && PATH="/usr/bin" ./harness.exe "" || test "$?" -eq 1)
+            zip -j dist/harness-windows-x64.zip package/*
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        with:
+          name: harness-${{ runner.os }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 1

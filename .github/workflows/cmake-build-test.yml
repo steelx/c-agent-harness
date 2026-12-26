@@ -3,6 +3,7 @@ name: CMake Build & Test
 on:
   push:
     branches: [main]
+    tags: ['v[0-9]*']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -21,3 +22,24 @@ jobs:
     uses: ./.github/workflows/cross-platform.yml
     with:
       lab: ${{ inputs.lab || '' }}
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: harness-*
+          merge-multiple: true
+          path: dist
+
+      - name: Publish both builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes \
+            dist/harness-linux-x64.tar.gz dist/harness-windows-x64.zip
