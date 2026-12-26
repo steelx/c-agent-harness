@@ -1,27 +1,16 @@
-name: CMake Build & Test
+name: Build and Release
 
 on:
   push:
-    branches: [main]
     tags: ['v[0-9]*']
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
-    inputs:
-      lab:
-        description: Lab tests to run after the build
-        type: choice
-        default: all
-        options: [all, chat, loop, guard, context, delegate]
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: github.event.deleted == false
     uses: ./.github/workflows/cross-platform.yml
-    with:
-      lab: ${{ inputs.lab || '' }}
 
   release:
     if: github.event_name == 'push' && github.ref_type == 'tag'

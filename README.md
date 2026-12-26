@@ -7,9 +7,13 @@
   - [Releases](#releases)
 <!--toc:end-->
 
-Start with [chapter 1 of 7](../learn-c-by-building-netowork-project/index.html#bonus/agent-harness) in the sibling guide. Use a terminal in this folder. Keep your gateway in its own project.
+This is my local hobby project for learning harness engineering.
 
-[Neural Breakdown with AVB](https://www.youtube.com/watch?v=Lu1UWqVTbQg) demonstrates the agent loop. The [companion repository](https://github.com/avbiswas/neural-code/tree/d55f0fd) uses Python. Here you write the harness in C17. Python provides a local test server and a model picker.
+```bash
+./build/debug/harness "Read demo.c file." | python -m json.tool
+```
+
+[Neural Breakdown with AVB](https://www.youtube.com/watch?v=Lu1UWqVTbQg) demonstrates the agent loop. And this video which inspired me a lot by [Tejas](https://www.youtube.com/watch?v=hUCn9ZnXujQ) . Here you write the **agent harness in C23**. Python provides a local test server and a model picker. 
 
 ## Start
 
@@ -40,6 +44,7 @@ The executable receives the full Chat Completions URL in `OMLX_URL`, the model I
 The tests supply a dummy key and an ephemeral loopback service. Each run starts in a fresh directory with copies of `demo.c` and `ports.md`. You can inspect the expected exchanges in [lab/check.py](lab/check.py). A temporary directory does not isolate a process. Expose only the named read operations.
 
 ## Releases
-
-> git tag v0.1.0
-> git push c-agent-harness v0.1.0
+```bash
+git tag v0.1.0
+git push c-agent-harness v0.1.0
+```

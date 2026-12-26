@@ -2,10 +2,6 @@ name: Cross-Platform Build Matrix
 
 on:
   workflow_call:
-    inputs:
-      lab:
-        type: string
-        default: ''
 
 permissions:
   contents: read
@@ -64,18 +60,6 @@ jobs:
           status=0
           ./build/release/harness "" || status=$?
           test "$status" -eq 1
-
-      # Each lab requires a separate chapter of the harness to be complete.
-      - name: Run lab tests
-        if: inputs.lab != ''
-        env:
-          LAB: ${{ inputs.lab }}
-        run: |
-          if [[ "$LAB" == all ]]; then
-            ctest --preset release --no-tests=error
-          else
-            ctest --preset release --no-tests=error -R "^${LAB}$"
-          fi
 
       - name: Package release
         if: github.event_name == 'push' && github.ref_type == 'tag'
